@@ -139,6 +139,25 @@ body[data-view=run] .dock{bottom:0;padding-bottom:calc(16px + env(safe-area-inse
 .rn{font-size:19px;line-height:1.55;text-align:start;background:var(--deck);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .rcue{margin-top:12px;color:var(--rope);font-weight:600}
 .rnext{margin-top:14px;color:var(--mist);font-size:15px}
+html[data-ph=rest],html[data-ph=rest] body{background:#0F3A2E}
+html[data-ph=fast],html[data-ph=fast] body{background:#7A3B08}
+html[data-ph=max],html[data-ph=max] body{background:#7A1810}
+html[data-ph=rest] .dock{background:linear-gradient(to top,#0F3A2E 64%,transparent)}
+html[data-ph=fast] .dock{background:linear-gradient(to top,#7A3B08 64%,transparent)}
+html[data-ph=max] .dock{background:linear-gradient(to top,#7A1810 64%,transparent)}
+html[data-ph=rest] .rn,html[data-ph=fast] .rn,html[data-ph=max] .rn{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.16)}
+html[data-ph=rest] .pbar,html[data-ph=fast] .pbar,html[data-ph=max] .pbar{background:rgba(255,255,255,.18)}
+html[data-ph=rest] .pbar i,html[data-ph=fast] .pbar i,html[data-ph=max] .pbar i{background:var(--tape)}
+html[data-ph=rest] .bar-t span,html[data-ph=fast] .bar-t span,html[data-ph=max] .bar-t span,html[data-ph=fast] .rnext,html[data-ph=max] .rnext{color:rgba(237,230,214,.75)}
+html[data-ph=rest] .btn,html[data-ph=fast] .btn,html[data-ph=max] .btn{background:rgba(0,0,0,.3);border-color:rgba(255,255,255,.2);color:var(--tape)}
+html[data-ph=fast] .phase,html[data-ph=max] .phase,html[data-ph=rest] .phase{color:var(--tape);font:700 44px/1 var(--disp);margin-top:2px}
+html[data-ph=fast] .clock,html[data-ph=max] .clock,html[data-ph=rest] .clock{color:#fff}
+html[data-ph=fast] .rcue,html[data-ph=max] .rcue{color:var(--tape)}
+.rtags{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 12px}
+.rtags span{font-size:15px;font-weight:600;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18)}
+.nextbox{margin-top:34px;padding-top:20px;border-top:2px dashed rgba(255,255,255,.28)}
+.nextbox .nl{font-size:15px;font-weight:600;letter-spacing:.5px;color:rgba(237,230,214,.75);margin:0 0 6px}
+.nextbox .rt{font-size:34px;margin:0 0 10px}
 
 .nav{position:fixed;inset-inline:0;bottom:0;z-index:5;background:var(--night);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
@@ -236,6 +255,9 @@ var view='today',arg=null,cur=today(),back='cards',openHow={};
 function go(v,a){view=v;arg=a;render();window.scrollTo(0,0)}
 function render(){
   document.body.dataset.view=view;
+  var ph='';
+  if(view==='run'&&R&&!R.paused&&R.ph!=='done'){if(R.ph==='rest')ph='rest';else if(R.ph==='work'){var lv=R.s.rounds[R.i].lvl;if(lv==='max'||lv==='fast')ph=lv}}
+  if(ph)document.documentElement.dataset.ph=ph;else delete document.documentElement.dataset.ph;
   var h='';
   if(view==='today')h=vToday();
   else if(view==='cards')h=vCards();
@@ -397,6 +419,7 @@ function copy(text,msg){
 /* ---------- אימון מודרך ---------- */
 var R=null,AC=null,wl=null;
 function beep(f,ms,v){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(v||0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+ms/1000);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+ms/1000)}catch(e){}}
+function tick(){[0,150].forEach(function(d){setTimeout(function(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='square';o.frequency.value=1900;g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.05);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.05)}catch(e){}},d)})}
 function bell(){beep(1040,500,0.3);setTimeout(function(){beep(1040,700,0.3)},220)}
 function lock(on){try{if(on&&navigator.wakeLock)navigator.wakeLock.request('screen').then(function(x){wl=x},function(){});else if(wl){wl.release();wl=null}}catch(e){}}
 function mmss(s){return Math.floor(s/60)+':'+pad(s%60)}
@@ -408,12 +431,19 @@ function vRun(){
     var mins=Math.round(rs.reduce(function(a,r){return a+r.work+r.rest},0)/60);
     return '<div class="run"><header class="bar"><div class="bar-t"><b>'+esc(R.s.title)+'</b></div></header><p class="phase">סיימת</p><h1 class="rt">'+mins+' דקות בגוף</h1><p class="rn">עכשיו שלוש שורות, כל עוד זה טרי: מה עבד, מה לא, ומה לעשות אחרת בפעם הבאה.</p><div class="dock"><button class="btn" data-act="rhome">חזרה להיום</button><button class="btn primary" data-act="rdeb">לתחקיר</button></div></div>';
   }
-  var r=rs[R.i],show=R.ph==='rest'&&rs[R.i+1]?rs[R.i+1]:r,c=cardById(show.card),nx=rs[R.i+1];
-  var label=R.ph==='ready'?'מוכן':R.ph==='work'?'עבודה':'מנוחה. הבא:';
-  var h='<div class="run '+(R.ph==='rest'?'rest':'work')+'"><header class="bar"><button class="ic" data-act="rquit" aria-label="יציאה מהאימון">'+IC.x+'</button><div class="bar-t"><b>'+esc(R.s.title)+'</b><span>סבב '+(R.i+1)+' מתוך '+n+'</span></div><span class="ic blank"></span></header>';
-  h+='<div class="pbar"><i style="width:'+Math.round(100*R.i/n)+'%"></i></div><p class="phase">'+label+'</p><div class="clock" id="clock">'+mmss(R.left)+'</div><h1 class="rt">'+esc(show.t)+'</h1><p class="rn">'+esc(show.note)+'</p>';
-  if(c)h+='<p class="rcue">'+esc(c.cue)+'</p>';
-  if(R.ph!=='rest'&&nx)h+='<p class="rnext">אחר כך: '+esc(nx.t)+'</p>';
+  var r=rs[R.i],nx=rs[R.i+1],rest=R.ph==='rest';
+  function tags(x){var t='';if(x.where)t+='<span>'+esc(x.where)+'</span>';if(x.eff)t+='<span>מאמץ '+x.eff+' מתוך 10</span>';return t?'<p class="rtags">'+t+'</p>':''}
+  var label=R.ph==='ready'?'מוכן':rest?'מנוחה':r.lvl==='max'?'בכל הכוח':r.lvl==='fast'?'מהר':'עבודה';
+  var h='<div class="run '+(rest?'rest':'work')+'"><header class="bar"><button class="ic" data-act="rquit" aria-label="יציאה מהאימון">'+IC.x+'</button><div class="bar-t"><b>'+esc(R.s.title)+'</b><span>סבב '+(R.i+1)+' מתוך '+n+'</span></div><span class="ic blank"></span></header>';
+  h+='<div class="pbar"><i style="width:'+Math.round(100*R.i/n)+'%"></i></div><p class="phase">'+label+'</p><div class="clock" id="clock">'+mmss(R.left)+'</div>';
+  if(rest&&nx){
+    h+='<div class="nextbox"><p class="nl">הסבב הבא</p><h1 class="rt">'+esc(nx.t)+'</h1>'+tags(nx)+'<p class="rn">'+esc(nx.note)+'</p></div>';
+  }else{
+    var c=cardById(r.card);
+    h+='<h1 class="rt">'+esc(r.t)+'</h1>'+tags(r)+'<p class="rn">'+esc(r.note)+'</p>';
+    if(c)h+='<p class="rcue">'+esc(c.cue)+'</p>';
+    if(nx)h+='<p class="rnext">אחר כך: '+esc(nx.t)+'</p>';
+  }
   h+='<div class="dockpad"></div><div class="dock"><button class="btn" data-act="rskip">דלג</button><button class="btn primary" data-act="rgo">'+(R.paused?(R.ph==='ready'?'התחל':'המשך'):'השהה')+'</button></div></div>';
   return h;
 }
@@ -436,7 +466,7 @@ setInterval(function(){
   var left=Math.max(0,Math.ceil((R.end-Date.now())/1000));
   if(left!==R.left){
     R.left=left;
-    if(left===10&&R.ph==='work'&&R.s.rounds[R.i].work>=60)beep(880,160,0.25);
+    if(left===10&&R.ph==='work'&&R.s.rounds[R.i].work>=60)tick();
     if(left<=3&&left>0)beep(660,110,0.25);
     var el=$('#clock');if(el)el.textContent=mmss(left);
   }
