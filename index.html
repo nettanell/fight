@@ -550,9 +550,10 @@ function lEx(id){
   return null;
 }
 function lHint(ex,last){
-  if(!last)return ex.u==='kg'?'פעם ראשונה כאן: בוחרים משקל שנשארות איתו 2 עד 3 חזרות בכיס.':'';
+  if(!last)return ex.first||(ex.u==='kg'?'פעם ראשונה כאן: בוחרים משקל שנשארות איתו 2 עד 3 חזרות בכיס.':'');
   var st=last.s.filter(function(x){return x&&x[1]!=null});
   var hit=st.length>=ex.sets&&st.every(function(x){return x[1]>=ex.reps});
+  if(hit&&ex.up)return ex.up;
   if(hit)return ex.u==='kg'?'הגעת ליעד בכל הסטים. היום מעלים משקל, בקפיצה הכי קטנה שיש.':ex.u==='sec'?'הגעת ליעד בכל הסטים. היום 5 שניות יותר.':'הגעת ליעד בכל הסטים. היום חזרה אחת יותר בכל סט.';
   return ex.u==='kg'?'היום: אותו משקל, ולהשלים '+ex.reps+' בכל הסטים.':'היום: להשלים '+ex.reps+(ex.u==='sec'?' שניות':'')+' בכל הסטים.';
 }
@@ -576,8 +577,8 @@ function vLift(){
   h+='<div class="chips">'+Object.keys(D.lifts).map(function(k){return '<button class="chip'+(k===L.k?' on':'')+'" data-act="lk" data-k="'+k+'" aria-pressed="'+(k===L.k)+'">'+esc(D.lifts[k].short)+'</button>'}).join('')+'</div>';
   h+='<p class="sub">'+esc(W.note)+'</p>';
   h+=W.ex.map(function(ex){
-    var e=lEntry(ex.id,d),last=lLast(ex.id,d),rows=lRows(ex,e),hint=lHint(ex,last),kg=ex.u==='kg',unit=ex.u==='sec'?'שניות':'חזרות';
-    var x='<section class="ex"><h2>'+esc(ex.n)+'</h2><p class="tgt">'+ex.sets+' סטים של '+ex.reps+(ex.u==='sec'?' שניות':'')+(ex.side?' לכל צד':'')+' · מנוחה '+mmss(ex.rest)+'</p>';
+    var e=lEntry(ex.id,d),last=lLast(ex.id,d),rows=lRows(ex,e),hint=lHint(ex,last),kg=ex.u==='kg',unit=ex.rl||(ex.u==='sec'?'שניות':'חזרות');
+    var x='<section class="ex"><h2>'+esc(ex.n)+'</h2><p class="tgt">'+ex.sets+' סטים של '+ex.reps+(ex.u==='sec'||ex.rl?' '+esc(unit):'')+(ex.side?' לכל צד':'')+' · מנוחה '+mmss(ex.rest)+(ex.keep?' · '+esc(ex.keep):'')+'</p>';
     if(ex.warm)x+='<p class="last">'+esc(ex.warm)+'</p>';
     x+='<p class="last">'+(last?'פעם קודמת, '+short(last.d)+': <span dir="ltr">'+esc(lFmt(ex,last))+'</span>':'עוד לא נרשם אימון בתרגיל הזה.')+'</p>';
     if(hint)x+='<p class="hintl">'+esc(hint)+'</p>';
