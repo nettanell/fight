@@ -319,7 +319,7 @@ function vToday(){
   h+='<ol class="tasks">'+p.tasks.map(function(t){
     var b='';
     if(t.lift)b='<button class="go" data-act="lift" data-k="'+t.lift+'" data-id="'+t.id+'">התחל</button>';
-    else if(t.run)b='<button class="go" data-act="run" data-k="'+t.run+'" data-id="'+t.id+'">התחל</button>';
+    else if(t.run)b='<button class="go" data-act="run" data-k="'+t.run+'" data-id="'+t.id+'">'+(runSaved(t.run,d)?'המשך':'התחל')+'</button>';
     else if(t.go)b='<button class="go ghost" data-act="tab" data-v="'+t.go+'">פתח</button>';
     else if(t.card)b='<button class="go ghost" data-act="open" data-id="'+t.card+'">כרטיס</button>';
     return '<li class="task'+(ch[t.id]?' done':'')+'"><button class="chk" data-act="toggle" data-id="'+t.id+'" aria-pressed="'+(!!ch[t.id])+'" aria-label="סימון: '+esc(t.t)+'"></button><div class="tx"><b>'+esc(t.t)+'</b>'+(t.sub?'<p>'+esc(t.sub)+'</p>':'')+(t.how?'<button class="howbtn" data-act="how" data-id="'+t.id+'" aria-expanded="'+(!!openHow[t.id])+'">'+(openHow[t.id]?'סגור':'איך עושים')+'</button>'+(openHow[t.id]?'<p class="how">'+esc(t.how)+'</p>':''):'')+'</div>'+b+'</li>';
@@ -496,7 +496,9 @@ function holdAt(r,left){
   if(pos<r.hold)return {txt:'מחזיקים '+(r.hold-pos)+(tot>1?' · '+n+' מתוך '+tot:''),cue:pos===0?'hold':''};
   return {txt:'משחררים',cue:pos===r.hold?'rel':''};
 }
-function runOpen(k,id){var s=D.sessions[k];R={k:k,s:s,i:0,ph:'ready',left:s.rounds[0].work,paused:true,task:id,date:cur,pauseAt:Date.now()};lock(true);go('run')}
+function runSaved(k,d){var x=S.run,s=D.sessions[k];return x&&s&&x.k===k&&x.d===d&&x.i>0&&x.i<s.rounds.length&&Date.now()-x.t<108e5?x:null}
+function runMark(){if(R&&R.ph!=='done'){S.run={k:R.k,i:R.i,d:R.date,t:Date.now()};save()}}
+function runOpen(k,id){var s=D.sessions[k];if(!s)return;var sv=runSaved(k,cur),i0=sv?sv.i:0;R={k:k,s:s,i:i0,ph:'ready',left:s.rounds[i0].work,paused:true,task:id,date:cur,pauseAt:Date.now(),from:i0};lock(true);go('run')}
 function vRun(){
   if(!R)return vToday();
   var rs=R.s.rounds,n=rs.length;
@@ -510,6 +512,7 @@ function vRun(){
   var h='<div class="run '+(rest?'rest':'work')+'"><header class="bar"><button class="ic" data-act="rquit" aria-label="יציאה מהאימון">'+IC.x+'</button><div class="bar-t"><b>'+esc(R.s.title)+'</b><span>סבב '+(R.i+1)+' מתוך '+n+'</span></div><span class="ic blank"></span></header>';
   h+='<div class="pbar"><i style="width:'+Math.round(100*R.i/n)+'%"></i></div><p class="phase">'+label+'</p><div class="clock" id="clock">'+mmss(R.left)+'</div>';
   if(r.hold&&R.ph==='work'){var hs0=R.paused?null:holdAt(r,R.left);h+='<p class="hold" id="hold">'+(hs0?hs0.txt:'')+'</p>'}
+  if(R.ph==='ready'&&R.from>0)h+='<p class="rcue">ממשיכים מסבב '+(R.from+1)+', מהמקום שבו האימון נעצר.</p><button class="howbtn" data-act="rfirst">להתחיל מההתחלה</button>';
   if(rest&&nx){
     h+='<div class="nextbox"><p class="nl">הסבב הבא</p><h1 class="rt">'+esc(nx.t)+'</h1>'+tags(nx)+'<p class="rn">'+esc(nx.note)+'</p></div>';
   }else{
@@ -529,9 +532,9 @@ function advance(){
     if(R.i>=rs.length){
       R.ph='done';R.paused=true;lock(false);bell();setTimeout(bell,700);
       S.checks[R.date]=S.checks[R.date]||{};if(R.task)S.checks[R.date][R.task]=1;
-      S.runs.push({d:today(),k:R.k});save();render();window.scrollTo(0,0);return;
+      S.runs.push({d:today(),k:R.k});delete S.run;save();render();window.scrollTo(0,0);return;
     }
-    R.ph='work';R.left=rs[R.i].work;bell();
+    R.ph='work';R.left=rs[R.i].work;bell();runMark();
   }
   R.end=Date.now()+R.left*1000;render();
 }
@@ -598,7 +601,12 @@ function lDock(){
   if(L.t)return '<span class="lrest" id="lrest">'+LBL[L.t.kind]+' '+mmss(L.t.left)+'</span><button class="btn" data-act="lrskip">'+(L.t.kind==='rest'?'דלג על המנוחה':'עצור')+'</button>';
   return '<button class="btn" data-act="lrest">שעון מנוחה '+mmss(lCur().rest)+'</button><button class="btn primary" data-act="ldone">סיימתי</button>';
 }
-function liftOpen(k,id){if(!D.lifts||!D.lifts[k])return;L={k:k,task:id,date:cur,open:{},t:null,cur:'',touch:Date.now()};lock(true);go('lift')}
+function lBest(k,d){
+  var best=k,bn=0;
+  Object.keys(D.lifts).forEach(function(x){var n=0;D.lifts[x].ex.forEach(function(ex){var e=lEntry(ex.id,d);if(e)e.s.forEach(function(q){if(q&&q[1]!=null)n++})});if(n>bn||(n===bn&&n>0&&x===k)){bn=n;best=x}});
+  return best;
+}
+function liftOpen(k,id){if(!D.lifts||!D.lifts[k])return;k=lBest(k,cur);L={k:k,task:id,date:cur,open:{},t:null,cur:'',touch:Date.now()};lock(true);go('lift')}
 function vLift(){
   if(!L)return vToday();
   var W=D.lifts[L.k],d=L.date;
@@ -721,6 +729,7 @@ document.addEventListener('click',function(e){
     if(R.paused){R.paused=false;if(R.ph==='ready'){R.ph='work';bell()}R.end=Date.now()+R.left*1000;lock(true)}else{R.paused=true;R.pauseAt=Date.now()}
     render();
   }
+  else if(a==='rfirst'){R.i=0;R.from=0;R.left=R.s.rounds[0].work;delete S.run;save();render()}
   else if(a==='rskip'){if(R.ph==='ready')R.ph='work';R.paused=false;lock(true);advance()}
   else if(a==='rquit'){if(R.ph==='ready'||confirm('לצאת מהאימון?')){lock(false);R=null;go('today')}}
   else if(a==='rhome'){lock(false);R=null;go('today')}
