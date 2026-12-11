@@ -324,7 +324,7 @@ function vToday(){
     else if(t.card)b='<button class="go ghost" data-act="open" data-id="'+t.card+'">כרטיס</button>';
     return '<li class="task'+(ch[t.id]?' done':'')+'"><button class="chk" data-act="toggle" data-id="'+t.id+'" aria-pressed="'+(!!ch[t.id])+'" aria-label="סימון: '+esc(t.t)+'"></button><div class="tx"><b>'+esc(t.t)+'</b>'+(t.sub?'<p>'+esc(t.sub)+'</p>':'')+(t.how?'<button class="howbtn" data-act="how" data-id="'+t.id+'" aria-expanded="'+(!!openHow[t.id])+'">'+(openHow[t.id]?'סגור':'איך עושים')+'</button>'+(openHow[t.id]?'<p class="how">'+esc(t.how)+'</p>':''):'')+'</div>'+b+'</li>';
   }).join('')+'</ol>';
-  h+='<section class="more"><p class="sub">לפתוח אימון שלא ברשימה של היום:</p><div class="chips"><button class="chip" data-act="lift" data-k="'+lNext()+'" data-id="">כוח</button>'+[['mob','ניידות'],['bag','שק'],['tech','טכניקה קלה'],['found','יסוד יומי']].map(function(m){return D.sessions[m[0]]?'<button class="chip" data-act="run" data-k="'+m[0]+'" data-id="'+m[0]+'">'+m[1]+'</button>':''}).join('')+'</div></section>';
+  h+='<section class="more"><p class="sub">לפתוח אימון שלא ברשימה של היום:</p><div class="chips"><button class="chip" data-act="lift" data-k="'+lNext()+'" data-id="">כוח</button>'+[['mob','ניידות'],['sh','כתף'],['bag','שק'],['tech','טכניקה קלה'],['found','יסוד יומי']].map(function(m){return D.sessions[m[0]]?'<button class="chip" data-act="run" data-k="'+m[0]+'" data-id="'+m[0]+'">'+m[1]+'</button>':''}).join('')+'</div></section>';
   var M=[['auto','לפי תאריך'],['home','בית'],['rig','בחוץ'],['trip','נסיעה']];
   h+='<footer class="foot"><label>איפה אני<select data-act="mode" aria-label="איפה אני">'+M.map(function(m){return '<option value="'+m[0]+'"'+(S.mode===m[0]?' selected':'')+'>'+m[1]+'</option>'}).join('')+'</select></label><button class="go ghost" data-act="open" data-id="k0">איך משתמשים</button><button class="go ghost" data-act="cfg">'+(S.cfg?'הגדרות אישיות: פעילות':'הגדרות אישיות')+'</button>'+(isT?'':'<button class="go ghost" data-act="now">חזרה להיום</button>')+'</footer>';
   return h;
@@ -493,8 +493,8 @@ function holdAt(r,left){
   var e=r.work-left,lead=r.lead||0,cyc=r.hold+(r.gap||0);
   if(e<lead)return {txt:'נכנסים לתנוחה',cue:''};
   var q=e-lead,pos=q%cyc,n=Math.floor(q/cyc)+1,tot=Math.floor((r.work-lead)/cyc);
-  if(pos<r.hold)return {txt:'מחזיקים '+(r.hold-pos)+(tot>1?' · '+n+' מתוך '+tot:''),cue:pos===0?'hold':''};
-  return {txt:'משחררים',cue:pos===r.hold?'rel':''};
+  if(pos<r.hold)return {txt:(r.hl||'מחזיקים')+' '+(r.hold-pos)+(tot>1?' · '+n+' מתוך '+tot:''),cue:pos===0?'hold':''};
+  return {txt:(r.gl?r.gl+' '+(cyc-pos):'משחררים'),cue:pos===r.hold?'rel':''};
 }
 function runSaved(k,d){var x=S.run,s=D.sessions[k];return x&&s&&x.k===k&&x.d===d&&x.i>0&&x.i<s.rounds.length&&Date.now()-x.t<108e5?x:null}
 function runMark(){if(R&&R.ph!=='done'){S.run={k:R.k,i:R.i,d:R.date,t:Date.now()};save()}}
