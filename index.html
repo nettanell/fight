@@ -200,6 +200,13 @@ html[data-ph=fast] .rcue,html[data-ph=max] .rcue{color:var(--tape)}
 .toast{position:fixed;inset-inline:0;bottom:calc(120px + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none;opacity:0;transition:opacity .2s;z-index:9}
 .toast.on{opacity:1}
 .toast span{background:var(--tape);color:var(--ink);padding:8px 18px;border-radius:999px;font-weight:600;font-size:15px}
+.wlc{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:10px;z-index:8;font:500 11px/1 var(--body);color:var(--dim);padding:5px 8px;border-radius:999px;background:none;border:0;display:flex;align-items:center;gap:5px}
+.wlc[hidden]{display:none}
+.wlc::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--good)}
+.wlc[data-st=bk]::before{background:var(--rope)}
+.wlc[data-st=bad]{font-weight:700;font-size:13px;color:var(--ink);background:var(--rope);padding:8px 12px}
+.wlc[data-st=bad]::before{background:var(--leather)}
+.nsv{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:360px){.cue{font-size:48px}.clock{font-size:140px}}
 </style>
@@ -214,6 +221,7 @@ html[data-ph=fast] .rcue,html[data-ph=max] .rcue{color:var(--tape)}
     <button data-act="tab" data-v="debrief"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/></svg>תחקיר</button>
   </div></nav>
   <div class="toast" id="toast" role="status"><span></span></div>
+  <button class="wlc" id="wlc" type="button" hidden></button>
 </div>
 <script src="data.js"></script>
 <script>
@@ -289,11 +297,11 @@ function streak(){
 
 var IC={right:'<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',left:'<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
 var view='today',arg=null,cur=today(),back='cards',openHow={};
-function go(v,a){view=v;arg=a;render();window.scrollTo(0,0)}
+function go(v,a){view=v;arg=a;render();window.scrollTo(0,0);wlChip()}
 function render(){
   document.body.dataset.view=view;
   var ph='';
-  if(view==='run'&&R&&!R.paused&&R.ph!=='done'){if(R.ph==='rest')ph='rest';else if(R.ph==='work'){var lv=R.s.rounds[R.i].lvl;if(lv==='max'||lv==='fast')ph=lv}}
+  if(view==='run'&&R&&!R.paused&&R.ph!=='done'){if(R.ph==='rest')ph='rest';else if(R.ph==='work'){var lv=lvNow();if(lv==='max'||lv==='fast')ph=lv}}
   if(ph)document.documentElement.dataset.ph=ph;else delete document.documentElement.dataset.ph;
   var h='';
   if(view==='today')h=vToday();
@@ -456,6 +464,7 @@ function report(){
   var ll=S.liftLog.filter(function(x){return x.d>=addDays(t,-13)}).sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
   if(ll.length)L.push('','אימוני כוח: '+ll.map(function(x){return short(x.d)+' '+(D.lifts[x.k]?D.lifts[x.k].short:x.k)}).join(', '));
   if(lf.length){if(!ll.length)L.push('');L.push('סטים בכוח:');lf.forEach(function(x){L.push(x[1])})}
+  if(S.wl&&(S.wl.lost||S.wl.deny||S.wl.bk))L.push('','מסך: הנעילה נפלה '+(S.wl.lost||0)+' פעמים, סורבה '+(S.wl.deny||0)+(S.wl.err?' ('+S.wl.err+')':'')+', גיבוי הופעל '+(S.wl.bk||0)+'. אחרון: '+short(S.wl.d||t));
   var ds=S.debriefs.slice(-5);
   if(ds.length){L.push('','תחקירים:');ds.forEach(function(x){L.push(short(x.d)+', '+x.type,dText(x),'')})}
   return L.join('\n');
@@ -470,32 +479,86 @@ var R=null,AC=null;
 function beep(f,ms,v){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(v||0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+ms/1000);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+ms/1000)}catch(e){}}
 function tick(){[0,150].forEach(function(d){setTimeout(function(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='square';o.frequency.value=1900;g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.05);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.05)}catch(e){}},d)})}
 function bell(){beep(1040,500,0.3);setTimeout(function(){beep(1040,700,0.3)},220)}
-/* המסך נשאר דולק כל עוד אימון או מסך הכוח פתוחים. אם המערכת משחררת את הנעילה, תופסים אותה שוב. */
-var wl=null,wlWant=false,wlBusy=false;
+/* המסך נשאר דולק כל עוד אימון או מסך הכוח פתוחים. שתי שכבות:
+   1. נעילת המסך של הדפדפן. אם המערכת משחררת אותה, תופסים אותה שוב.
+   2. גיבוי: סרטון זעיר ושקט שמתנגן כל עוד צריך (השיטה של NoSleep.js, רישיון MIT). הוא נכנס רק אם הנעילה לא נתפסת, ורק אחרי נגיעה במסך.
+   בפינה יש חיווי: "מסך דולק" כשהמסך נעול, וכפתור "המסך לא נעול" כשלא. הדוח מראה כמה פעמים הנעילה נפלה ולמה. */
+var wl=null,wlWant=false,wlBusy=false,wlSince=0,nsV=null,nsWant=false;
+var NS_MP4='data:video/mp4;base64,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';
+function wlLog(k,err){S.wl=S.wl||{lost:0,deny:0,bk:0,err:''};S.wl[k]=(S.wl[k]||0)+1;if(err)S.wl.err=String(err).slice(0,40);S.wl.d=today();save()}
+function nsPlaying(){return !!nsV&&!nsV.paused&&!nsV.ended}
+function nsStart(){
+  try{
+    if(!nsV){
+      var v=document.createElement('video');
+      v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('title','תרגולת');v.setAttribute('aria-hidden','true');
+      v.disableRemotePlayback=true;v.className='nsv';v.src=NS_MP4;
+      v.addEventListener('timeupdate',function(){if(v.currentTime>0.5)v.currentTime=Math.random()*0.3});
+      v.addEventListener('ended',function(){if(nsWant){v.currentTime=0;var q=v.play();if(q&&q.catch)q.catch(function(){})}});
+      document.body.appendChild(v);nsV=v;
+    }
+    if(!nsWant){nsWant=true;wlLog('bk')}
+    var p=nsV.play();if(p&&p.then)p.then(wlChip,wlChip);
+  }catch(e){}
+}
+function nsStop(){nsWant=false;if(nsV){try{nsV.pause()}catch(e){}}}
 function wlGet(){
   if(!wlWant||wl||wlBusy||document.hidden||!navigator.wakeLock)return;
   wlBusy=true;
-  try{navigator.wakeLock.request('screen').then(function(x){wlBusy=false;if(!wlWant){try{x.release()}catch(e){}return}wl=x;x.addEventListener('release',function(){if(wl===x)wl=null})},function(){wlBusy=false})}catch(e){wlBusy=false}
+  try{navigator.wakeLock.request('screen').then(function(x){
+    wlBusy=false;if(!wlWant){try{x.release()}catch(e){}return}
+    wl=x;wlChip();
+    x.addEventListener('release',function(){if(wl===x){wl=null;wlSince=Date.now();if(wlWant&&!document.hidden)wlLog('lost');wlChip()}});
+  },function(e){wlBusy=false;if(!wlGet.denied){wlGet.denied=1;wlLog('deny',e&&e.name)}wlChip()})}catch(e){wlBusy=false}
 }
-function lock(on){wlWant=!!on;if(on)wlGet();else if(wl){var x=wl;wl=null;try{x.release()}catch(e){}}}
-document.addEventListener('visibilitychange',function(){if(!document.hidden)wlGet()});
-document.addEventListener('click',function(){wlGet()},true);
+function wlChip(){
+  var el=document.getElementById('wlc');if(!el)return;
+  if(!wlWant||(view!=='run'&&view!=='lift')){el.hidden=true;return}
+  var st=wl?'ok':nsPlaying()?'bk':(Date.now()-wlSince>6000?'bad':'wait');
+  el.hidden=st==='wait';el.setAttribute('data-st',st);
+  el.textContent=st==='ok'?'מסך דולק':st==='bk'?'מסך דולק · גיבוי':st==='bad'?'המסך לא נעול · גע כאן':'';
+}
+function lock(on){
+  if(on){if(!wlWant){wlWant=true;wlSince=Date.now();wlGet.denied=0}wlGet()}
+  else{wlWant=false;nsStop();if(wl){var x=wl;wl=null;try{x.release()}catch(e){}}}
+  wlChip();
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden)return;
+  wlGet();setTimeout(wlGet,400);setTimeout(wlGet,1500);
+  if(nsWant&&nsV&&nsV.paused){var p=nsV.play();if(p&&p.catch)p.catch(function(){})}
+});
+/* כל נגיעה במסך היא הזדמנות לתפוס את הנעילה. אם היא לא נתפסה כבר שלוש שניות, או שהדפדפן לא תומך בה, נכנס הגיבוי. */
+document.addEventListener('click',function(){
+  if(!wlWant)return;
+  if(!wl){wlGet();if(!navigator.wakeLock||Date.now()-wlSince>3000)nsStart()}
+  else if(nsWant&&nsV&&nsV.paused)nsStart();
+},true);
 setInterval(function(){
   var now=Date.now();
   if(view==='run'&&R&&R.paused&&R.ph!=='done'&&wlWant&&now-(R.pauseAt||now)>300000)lock(false);
   if(view==='lift'&&L&&!L.t&&wlWant&&now-(L.touch||now)>480000)lock(false);
   wlGet();
+  if(nsWant&&nsV&&nsV.paused&&!document.hidden){var p=nsV.play();if(p&&p.catch)p.catch(function(){})}
+  wlChip();
 },4000);
 function bell3(){bell();setTimeout(bell,650);setTimeout(bell,1300)}
 function mmss(s){return Math.floor(s/60)+':'+pad(s%60)}
 function holdAt(r,left){
   if(!r.hold||left<=0)return null;
   var e=r.work-left,lead=r.lead||0,cyc=r.hold+(r.gap||0);
-  if(e<lead)return {txt:'נכנסים לתנוחה',cue:''};
+  if(e<lead)return {txt:'נכנסים לתנוחה',cue:'',seg:'lead'};
   var q=e-lead,pos=q%cyc,n=Math.floor(q/cyc)+1,tot=Math.floor((r.work-lead)/cyc);
-  if(pos<r.hold)return {txt:(r.hl||'מחזיקים')+' '+(r.hold-pos)+(tot>1?' · '+n+' מתוך '+tot:''),cue:pos===0?'hold':''};
-  return {txt:(r.gl?r.gl+' '+(cyc-pos):'משחררים'),cue:pos===r.hold?'rel':''};
+  if(pos<r.hold)return {txt:(r.hl||'מחזיקים')+' '+(r.hold-pos)+(tot>1?' · '+n+' מתוך '+tot:''),cue:pos===0?'hold':'',seg:'hold'};
+  return {txt:(r.gl?r.gl+' '+(cyc-pos):'משחררים'),cue:pos===r.hold?'rel':'',seg:'gap'};
 }
+/* הרמה של הרגע: בסבב עם חלקים (ספרינט וקצב חזק) הצבע והכותרת מתחלפים לפי החלק. */
+function lvNow(){
+  var r=R.s.rounds[R.i],lv=r.lvl||'';
+  if(r.hold&&(r.hlv||r.glv)&&R.ph==='work'&&!R.paused){var hs=holdAt(r,R.left);if(hs&&hs.seg==='hold'&&r.hlv)lv=r.hlv;else if(hs&&hs.seg==='gap'&&r.glv)lv=r.glv}
+  return lv;
+}
+function lvLabel(lv){return lv==='max'?'בכל הכוח':lv==='fast'?'מהר':'עבודה'}
 function runSaved(k,d){var x=S.run,s=D.sessions[k];return x&&s&&x.k===k&&x.d===d&&x.i>0&&x.i<s.rounds.length&&Date.now()-x.t<108e5?x:null}
 function runMark(){if(R&&R.ph!=='done'){S.run={k:R.k,i:R.i,d:R.date,t:Date.now()};save()}}
 function runOpen(k,id){var s=D.sessions[k];if(!s)return;var sv=runSaved(k,cur),i0=sv?sv.i:0;R={k:k,s:s,i:i0,ph:'ready',left:s.rounds[i0].work,paused:true,task:id,date:cur,pauseAt:Date.now(),from:i0};lock(true);go('run')}
@@ -508,9 +571,9 @@ function vRun(){
   }
   var r=rs[R.i],nx=rs[R.i+1],rest=R.ph==='rest';
   function tags(x){var t='';if(x.where)t+='<span>'+esc(x.where)+'</span>';if(x.eff)t+='<span>מאמץ '+x.eff+' מתוך 10</span>';return t?'<p class="rtags">'+t+'</p>':''}
-  var label=R.ph==='ready'?'מוכן':rest?'מנוחה':r.lvl==='max'?'בכל הכוח':r.lvl==='fast'?'מהר':'עבודה';
+  var label=R.ph==='ready'?'מוכן':rest?'מנוחה':lvLabel(lvNow());
   var h='<div class="run '+(rest?'rest':'work')+'"><header class="bar"><button class="ic" data-act="rquit" aria-label="יציאה מהאימון">'+IC.x+'</button><div class="bar-t"><b>'+esc(R.s.title)+'</b><span>סבב '+(R.i+1)+' מתוך '+n+'</span></div><span class="ic blank"></span></header>';
-  h+='<div class="pbar"><i style="width:'+Math.round(100*R.i/n)+'%"></i></div><p class="phase">'+label+'</p><div class="clock" id="clock">'+mmss(R.left)+'</div>';
+  h+='<div class="pbar"><i style="width:'+Math.round(100*R.i/n)+'%"></i></div><p class="phase" id="phase">'+label+'</p><div class="clock" id="clock">'+mmss(R.left)+'</div>';
   if(r.hold&&R.ph==='work'){var hs0=R.paused?null:holdAt(r,R.left);h+='<p class="hold" id="hold">'+(hs0?hs0.txt:'')+'</p>'}
   if(R.ph==='ready'&&R.from>0)h+='<p class="rcue">ממשיכים מסבב '+(R.from+1)+', מהמקום שבו האימון נעצר.</p><button class="howbtn" data-act="rfirst">להתחיל מההתחלה</button>';
   if(rest&&nx){
@@ -549,6 +612,7 @@ setInterval(function(){
     if(left<=3&&left>0)beep(660,110,0.25);
     var el=$('#clock');if(el)el.textContent=mmss(left);
     var he=$('#hold');if(he)he.textContent=hs?hs.txt:'';
+    if(hs&&(rr.hlv||rr.glv)){var lv=lvNow(),de=document.documentElement,pe=$('#phase');if(lv==='max'||lv==='fast')de.dataset.ph=lv;else delete de.dataset.ph;if(pe)pe.textContent=lvLabel(lv)}
   }
   if(left<=0)advance();
 },200);
