@@ -287,6 +287,19 @@ function cardById(id){
   return null;
 }
 function focusCard(d,p){return cardById(p.focus)||D.cards[mod(dayDiff(d,'2026-01-01'),D.cards.length)]}
+var XN={bag:'שק',mob:'ניידות',sh:'כתף',tech:'טכניקה קלה',found:'יסוד יומי',mirror:'מראה',quiz:'בוחן'};
+function extras(d,p){
+  var ids={},hasLift=false,out=[],c=S.checks[d]||{};
+  p.tasks.forEach(function(t){ids[t.id]=1;if(t.lift)hasLift=true});
+  Object.keys(c).forEach(function(k){
+    if(!c[k]||ids[k])return;
+    var t=D.tasks[k],s=D.sessions[k];
+    if((t&&t.lift)||(!t&&!s))return;
+    out.push({id:k,t:t?t.t:s.title,n:XN[k]||(t?t.t:s.title)});
+  });
+  if(!hasLift)(S.liftLog||[]).forEach(function(x){if(x.d===d&&D.lifts&&D.lifts[x.k])out.push({lift:x.k,t:D.lifts[x.k].title,n:'כוח '+D.lifts[x.k].short})});
+  return out;
+}
 function streak(){
   var n=0,d=today();
   function full(x){var p=plan(x),c=S.checks[x]||{};return p.tasks.length>0&&p.tasks.every(function(t){return c[t.id]})}
@@ -320,10 +333,10 @@ function toast(t){var el=$('#toast');$('span',el).textContent=t;el.classList.add
 /* ---------- היום ---------- */
 function vToday(){
   var d=cur,p=plan(d),ch=S.checks[d]||{},dt=fromYmd(d),isT=d===today();
-  var done=p.tasks.filter(function(t){return ch[t.id]}).length,fc=focusCard(d,p),st=streak();
+  var done=p.tasks.filter(function(t){return ch[t.id]}).length,fc=focusCard(d,p),st=streak(),xs=extras(d,p);
   var h='<header class="bar"><button class="ic" data-act="day" data-d="-1" aria-label="יום קודם">'+IC.right+'</button><div class="bar-t"><b>יום '+DAYS[dt.getDay()]+'</b><span>'+short(d)+(isT?', היום':'')+'</span></div><button class="ic" data-act="day" data-d="1" aria-label="יום הבא">'+IC.left+'</button></header>';
   h+='<section class="hero"><p class="daytype">'+esc(p.title)+'</p><h1 class="cue">'+esc(fc.cue)+'</h1><p class="cuehelp">זה המשפט של היום, מתוך הכרטיס "'+esc(fc.title)+'". חוזרים עליו בראש בזמן האימון.</p><button class="cardlink" data-act="open" data-id="'+fc.id+'">לקרוא את הכרטיס המלא</button></section>';
-  h+='<section class="prog"><div class="pips">'+p.tasks.map(function(t){return '<i class="'+(ch[t.id]?'on':'')+'"></i>'}).join('')+'</div><span>'+done+' מתוך '+p.tasks.length+'</span>'+(st?'<span class="streak">רצף של '+st+(st===1?' יום':' ימים')+'</span>':'')+'</section>';
+  h+='<section class="prog"><div class="pips">'+p.tasks.map(function(t){return '<i class="'+(ch[t.id]?'on':'')+'"></i>'}).join('')+xs.map(function(){return '<i class="on"></i>'}).join('')+'</div><span>'+done+' מתוך '+p.tasks.length+(xs.length?(xs.length===1?', ועוד אחד נוסף':', ועוד '+xs.length+' נוספים'):'')+'</span>'+(st?'<span class="streak">רצף של '+st+(st===1?' יום':' ימים')+'</span>':'')+'</section>';
   h+='<ol class="tasks">'+p.tasks.map(function(t){
     var b='';
     if(t.lift)b='<button class="go" data-act="lift" data-k="'+t.lift+'" data-id="'+t.id+'">התחל</button>';
@@ -331,6 +344,10 @@ function vToday(){
     else if(t.go)b='<button class="go ghost" data-act="tab" data-v="'+t.go+'">פתח</button>';
     else if(t.card)b='<button class="go ghost" data-act="open" data-id="'+t.card+'">כרטיס</button>';
     return '<li class="task'+(ch[t.id]?' done':'')+'"><button class="chk" data-act="toggle" data-id="'+t.id+'" aria-pressed="'+(!!ch[t.id])+'" aria-label="סימון: '+esc(t.t)+'"></button><div class="tx"><b>'+esc(t.t)+'</b>'+(t.sub?'<p>'+esc(t.sub)+'</p>':'')+(t.how?'<button class="howbtn" data-act="how" data-id="'+t.id+'" aria-expanded="'+(!!openHow[t.id])+'">'+(openHow[t.id]?'סגור':'איך עושים')+'</button>'+(openHow[t.id]?'<p class="how">'+esc(t.how)+'</p>':''):'')+'</div>'+b+'</li>';
+  }).join('')+xs.map(function(x){
+    var sub='<p>נוסף ליום הזה. נשמר.</p>';
+    if(x.lift)return '<li class="task done"><span class="chk" aria-hidden="true"></span><div class="tx"><b>'+esc(x.t)+'</b>'+sub+'</div><button class="go ghost" data-act="lift" data-k="'+x.lift+'" data-id="">פתח</button></li>';
+    return '<li class="task done"><button class="chk" data-act="xoff" data-id="'+x.id+'" aria-pressed="true" aria-label="הסרת הסימון: '+esc(x.t)+'"></button><div class="tx"><b>'+esc(x.t)+'</b>'+sub+'</div></li>';
   }).join('')+'</ol>';
   h+='<section class="more"><p class="sub">לפתוח אימון שלא ברשימה של היום:</p><div class="chips"><button class="chip" data-act="lift" data-k="'+lNext()+'" data-id="">כוח</button>'+[['mob','ניידות'],['sh','כתף'],['bag','שק'],['tech','טכניקה קלה'],['found','יסוד יומי']].map(function(m){return D.sessions[m[0]]?'<button class="chip" data-act="run" data-k="'+m[0]+'" data-id="'+m[0]+'">'+m[1]+'</button>':''}).join('')+'</div></section>';
   var M=[['auto','לפי תאריך'],['home','בית'],['rig','בחוץ'],['trip','נסיעה']];
@@ -447,7 +464,8 @@ function report(){
     var d=addDays(t,-i);if(d<S.first)continue;
     var p=plan(d),c=S.checks[d]||{},done=p.tasks.filter(function(x){return c[x.id]}).length;
     var missed=p.tasks.filter(function(x){return !c[x.id]}).map(function(x){return x.t});
-    L.push(short(d)+' '+p.title+': '+done+'/'+p.tasks.length+(missed.length&&d<t?' (לא נעשה: '+missed.join(', ')+')':''));
+    var xs=extras(d,p);
+    L.push(short(d)+' '+p.title+': '+done+'/'+p.tasks.length+(missed.length&&d<t?' (לא נעשה: '+missed.join(', ')+')':'')+(xs.length?' + נוסף: '+xs.map(function(x){return x.n}).join(', '):''));
   }
   L.push('','אימונים מודרכים: '+S.runs.length);
   var reps=D.cards.filter(function(c){return S.reps[c.id]}).map(function(c){return c.title+' '+S.reps[c.id].n});
@@ -567,7 +585,7 @@ function vRun(){
   var rs=R.s.rounds,n=rs.length;
   if(R.ph==='done'){
     var mins=Math.round(rs.reduce(function(a,r){return a+r.work+r.rest},0)/60);
-    return '<div class="run"><header class="bar"><div class="bar-t"><b>'+esc(R.s.title)+'</b></div></header><p class="phase">סיימת</p><h1 class="rt">'+mins+' דקות בגוף</h1><p class="rn">עכשיו שלוש שורות, כל עוד זה טרי: מה עבד, מה לא, ומה לעשות אחרת בפעם הבאה.</p><div class="dock"><button class="btn" data-act="rhome">חזרה להיום</button><button class="btn primary" data-act="rdeb">לתחקיר</button></div></div>';
+    return '<div class="run"><header class="bar"><div class="bar-t"><b>'+esc(R.s.title)+'</b></div></header><p class="phase">סיימת</p><h1 class="rt">'+mins+' דקות בגוף</h1><p class="rcue">נשמר ביום '+DAYS[fromYmd(R.date).getDay()]+', '+short(R.date)+'.</p><p class="rn">עכשיו שלוש שורות, כל עוד זה טרי: מה עבד, מה לא, ומה לעשות אחרת בפעם הבאה.</p><div class="dock"><button class="btn" data-act="rhome">חזרה להיום</button><button class="btn primary" data-act="rdeb">לתחקיר</button></div></div>';
   }
   var r=rs[R.i],nx=rs[R.i+1],rest=R.ph==='rest';
   function tags(x){var t='';if(x.where)t+='<span>'+esc(x.where)+'</span>';if(x.eff)t+='<span>מאמץ '+x.eff+' מתוך 10</span>';return t?'<p class="rtags">'+t+'</p>':''}
@@ -595,7 +613,7 @@ function advance(){
     if(R.i>=rs.length){
       R.ph='done';R.paused=true;lock(false);bell();setTimeout(bell,700);
       S.checks[R.date]=S.checks[R.date]||{};if(R.task)S.checks[R.date][R.task]=1;
-      S.runs.push({d:today(),k:R.k});delete S.run;save();render();window.scrollTo(0,0);return;
+      S.runs.push({d:R.date,k:R.k});delete S.run;save();render();window.scrollTo(0,0);return;
     }
     R.ph='work';R.left=rs[R.i].work;bell();runMark();
   }
@@ -732,6 +750,7 @@ document.addEventListener('click',function(e){
   else if(a==='day'){cur=addDays(cur,+b.dataset.d);go('today')}
   else if(a==='now'){cur=today();go('today')}
   else if(a==='toggle'){var c=S.checks[cur]=S.checks[cur]||{};if(c[b.dataset.id])delete c[b.dataset.id];else c[b.dataset.id]=1;save();var y=window.scrollY;render();window.scrollTo(0,y)}
+  else if(a==='xoff'){var cx=S.checks[cur]||{};if(cx[b.dataset.id]&&confirm('להסיר את הסימון מהיום הזה?')){delete cx[b.dataset.id];save();var y3=window.scrollY;render();window.scrollTo(0,y3)}}
   else if(a==='how'){openHow[b.dataset.id]=!openHow[b.dataset.id];var y2=window.scrollY;render();window.scrollTo(0,y2)}
   else if(a==='run')runOpen(b.dataset.k,b.dataset.id);
   else if(a==='lift')liftOpen(b.dataset.k,b.dataset.id);
@@ -764,7 +783,7 @@ document.addEventListener('click',function(e){
     if(L.task)cd[L.task]=1;
     plan(L.date).tasks.forEach(function(x){if(x.lift)cd[x.id]=1});
     S.liftLog=S.liftLog.filter(function(x){return !(x.d===L.date&&x.k===L.k)});S.liftLog.push({d:L.date,k:L.k});
-    save();L=null;toast('האימון נרשם');go('today');
+    var ld=L.date;save();L=null;go('today');toast('האימון נרשם ליום '+short(ld));
   }
   else if(a==='lquit'){L.t=null;lock(false);L=null;go('today')}
   else if(a==='open'){back=view==='card'?back:view;go('card',b.dataset.id)}
