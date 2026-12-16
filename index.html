@@ -158,6 +158,9 @@ html[data-ph] .hold{color:var(--tape)}
 .set.done .ok::after{content:'';position:absolute;inset:0;margin:auto;width:16px;height:9px;border:solid #fff;border-width:0 0 3px 3px;transform:translateY(-2px) rotate(-45deg)}
 .set.done input{color:var(--mist);border-color:transparent}
 .exf{display:flex;gap:22px;margin-top:6px}
+.ex.fill{padding-inline-start:14px;border-inline-start:3px solid var(--rope)}
+.ex .fillt{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:999px;border:1px solid var(--rope);color:var(--rope);font-size:13px;font-weight:600}
+.ytl{display:block;margin-top:10px;color:var(--rope);font-size:15px;text-decoration:underline}
 .more{padding:18px 0 4px;border-bottom:1px solid var(--line)}
 .more .chips{margin:10px 0 14px}
 .lrest{font:700 36px/1 var(--disp);color:var(--rope);flex:1;font-variant-numeric:tabular-nums}
@@ -671,6 +674,7 @@ function lRows(ex,e){return Math.max(ex.sets,e?e.s.length:0)}
 function lCount(){var n=0,t=0;D.lifts[L.k].ex.forEach(function(ex){var e=lEntry(ex.id,L.date);t+=lRows(ex,e);if(e)e.s.forEach(function(x){if(x&&x[2])n++})});return [n,t]}
 var LBL={prep:'מתכוננים',work:'עבודה',rest:'מנוחה',swap:'מחליפים צד'};
 function lTimed(ex){return ex.u==='sec'||!!ex.rl}
+function yt(en){return [].concat(en||[]).map(function(q){return '<a class="ytl" href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'" target="_blank" rel="noopener">הדמיה ביוטיוב: <span dir="ltr">'+esc(q)+'</span></a>'}).join('')}
 function lCur(){
   var W=D.lifts[L.k].ex,i;
   if(L.cur)for(i=0;i<W.length;i++)if(W[i].id===L.cur)return W[i];
@@ -694,10 +698,10 @@ function vLift(){
   var W=D.lifts[L.k],d=L.date;
   var h='<header class="bar"><button class="ic" data-act="lquit" aria-label="חזרה להיום">'+IC.x+'</button><div class="bar-t"><b>'+esc(W.title)+'</b><span>'+lCount().join(' מתוך ')+' סטים</span></div><span class="ic blank"></span></header>';
   h+='<div class="chips">'+Object.keys(D.lifts).map(function(k){return '<button class="chip'+(k===L.k?' on':'')+'" data-act="lk" data-k="'+k+'" aria-pressed="'+(k===L.k)+'">'+esc(D.lifts[k].short)+'</button>'}).join('')+'</div>';
-  h+='<p class="sub">'+esc(W.note)+'</p><p class="sub">הווי בסוף כל שורה רושם את הסט ומתחיל שעון מנוחה, עם צלצול בסוף. בתרגיל של שניות, המשולש מתחיל שעון לסט עצמו.</p>';
+  h+='<p class="sub">'+esc(W.note)+'</p><p class="sub">הווי בסוף כל שורה רושם את הסט ומתחיל שעון מנוחה, עם צלצול בסוף. בתרגיל של שניות, המשולש מתחיל שעון לסט עצמו.</p>'+(W.ex.some(function(q){return q.fill})?'<p class="sub">תרגיל שמסומן "במנוחות" עושים בזמן המנוחה של התרגיל שמעליו. הווי שלו רק רושם, בלי שעון מנוחה.</p>':'');
   h+=W.ex.map(function(ex){
     var e=lEntry(ex.id,d),last=lLast(ex.id,d),rows=lRows(ex,e),hint=lHint(ex,last),kg=ex.u==='kg',tm=lTimed(ex),unit=ex.rl||(ex.u==='sec'?'שניות':'חזרות');
-    var x='<section class="ex"><h2>'+esc(ex.n)+'</h2><p class="tgt">'+ex.sets+' סטים של '+ex.reps+(ex.u==='sec'||ex.rl?' '+esc(unit):'')+(ex.side?' לכל צד':'')+' · מנוחה '+mmss(ex.rest)+(ex.keep?' · '+esc(ex.keep):'')+'</p>';
+    var x='<section class="ex'+(ex.fill?' fill':'')+'">'+(ex.fill?'<span class="fillt">'+esc(ex.fill)+'</span>':'')+'<h2>'+esc(ex.n)+'</h2><p class="tgt">'+ex.sets+' סטים של '+ex.reps+(ex.u==='sec'||ex.rl?' '+esc(unit):'')+(ex.side?' לכל צד':'')+(ex.fill?'':' · מנוחה '+mmss(ex.rest))+(ex.keep?' · '+esc(ex.keep):'')+'</p>';
     if(ex.warm)x+='<p class="last">'+esc(ex.warm)+'</p>';
     x+='<p class="last">'+(last?'פעם קודמת, '+short(last.d)+': <span dir="ltr">'+esc(lFmt(ex,last))+'</span>':'עוד לא נרשם אימון בתרגיל הזה.')+'</p>';
     if(hint)x+='<p class="hintl">'+esc(hint)+'</p>';
@@ -710,7 +714,7 @@ function vLift(){
       x+='<input data-f="r" type="text" inputmode="numeric" autocomplete="off" aria-label="'+unit+', סט '+(i+1)+'" placeholder="'+ex.reps+'" data-ph="'+ex.reps+'" value="'+(st[1]!=null?st[1]:'')+'">'+(tm?'<button class="play" data-act="ltime" aria-label="שעון לסט '+(i+1)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>':'')+'<button class="ok" data-act="lset" aria-pressed="'+(!!st[2])+'" aria-label="סימון: סט '+(i+1)+' נעשה"></button></div>';
     }
     x+='<div class="exf"><button class="howbtn" data-act="lhow" data-id="'+ex.id+'" aria-expanded="'+(!!L.open[ex.id])+'">'+(L.open[ex.id]?'סגור':'איך עושים')+'</button><button class="howbtn" data-act="ladd" data-id="'+ex.id+'">עוד סט</button></div>';
-    if(L.open[ex.id])x+='<p class="how">'+esc(ex.how)+'</p>';
+    if(L.open[ex.id])x+='<p class="how">'+esc(ex.how)+'</p>'+yt(ex.en);
     return x+'</section>';
   }).join('');
   h+='<div class="dockpad"></div><div class="dock" id="ldock">'+lDock()+'</div>';
@@ -730,6 +734,7 @@ setInterval(function(){
     var st=lSet(lEntry(ex.id,L.date,true),t.i),row=document.querySelector('.set[data-ex="'+ex.id+'"][data-i="'+t.i+'"]'),wi=row?$('[data-f=w]',row):null;
     if(wi){var wv=num(wi.value);if(wv==null)wv=num(wi.dataset.ph);st[0]=wv}
     st[1]=t.secs;st[2]=1;save();
+    if(ex.fill){L.t=null;keep();return}
     t.kind='rest';t.end=Date.now()+ex.rest*1000;t.left=ex.rest;keep();return;
   }
   L.t=null;lDockUp();bell3();toast('המנוחה נגמרה');
@@ -766,7 +771,7 @@ document.addEventListener('click',function(e){
       if(rv==null)rv=num(ri.dataset.ph);
       sv[0]=wv;sv[1]=rv;sv[2]=1;
       beep(880,70,0.1);
-      L.cur=xs.id;L.t={kind:'rest',end:Date.now()+xs.rest*1000,left:xs.rest,ex:xs.id,i:+row.dataset.i,pass:1,secs:0};
+      if(!xs.fill){L.cur=xs.id;L.t={kind:'rest',end:Date.now()+xs.rest*1000,left:xs.rest,ex:xs.id,i:+row.dataset.i,pass:1,secs:0}}
     }
     save();keep();
   }
