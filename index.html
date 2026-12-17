@@ -463,7 +463,7 @@ function vDebrief(){
   }
   h+='<h2 class="grp">גיבוי</h2><p class="sub" id="systat">'+esc(syText())+'</p><div class="pair">'+(SY.c?'<button class="btn" data-act="sypull">משוך מהענן</button><button class="btn" data-act="syoff">נתק</button>':'<button class="btn primary" data-act="syon">חבר גיבוי לענן</button>')+'</div>';
   h+='<p class="sub">גיבוי ידני: מעתיקים, ושומרים במקום בטוח. "מזג גיבוי" מוסיף את מה שחסר בטלפון ולא מוחק.</p><div class="pair"><button class="btn" data-act="backup">העתק גיבוי</button><button class="btn" data-act="restore">מזג גיבוי</button></div>';
-  h+='<h2 class="grp">מסך</h2><p class="sub">'+(S.nsOff?'הגיבוי למסך כבוי. המסך נשען רק על נעילת הדפדפן.':'בזמן אימון מתנגן סרטון זעיר ושקט, כדי שהמסך לא ייכבה. אם מוזיקה מאפליקציה אחרת נעצרת בגללו, מכבים אותו כאן.')+'</p><button class="btn wide" data-act="nstog">'+(S.nsOff?'הפעל גיבוי למסך':'כבה גיבוי למסך')+'</button>';
+  h+='<h2 class="grp">מסך</h2><p class="sub">'+(S.nsOff?'הגיבוי למסך כבוי. המסך נשען רק על נעילת הדפדפן.':'בזמן אימון מתנגן סרטון זעיר ושקט, כדי שהמסך לא ייכבה. הוא אמור להתערבב עם מוזיקה מאפליקציה אחרת. אם היא בכל זאת נעצרת, מכבים אותו כאן.')+'</p><button class="btn wide" data-act="nstog">'+(S.nsOff?'הפעל גיבוי למסך':'כבה גיבוי למסך')+'</button>';
   return h;
 }
 function dText(x){var L=[];if(x.good)L.push('עבד: '+x.good);if(x.bad)L.push('לא עבד: '+x.bad);if(x.coach)L.push('המאמן: '+x.coach);if(x.next)L.push('לאימון הבא: '+x.next);return L.join('\n')}
@@ -505,7 +505,12 @@ function copy(text,msg){
 var R=null,AC=null;
 /* צליל. אחרי שיוצאים לאפליקציה אחרת וחוזרים, אייפון משתיק את הצליל של הדף, ולפעמים הוא נראה פועל ושותק.
    לכן: ביציאה מסמנים שהצליל ישן, ובנגיעה הראשונה אחרי החזרה בונים אותו מחדש. רק נגיעה במסך מרשה את זה. */
-var acStale=false;
+var acStale=false,mixOk=false;
+/* מוזיקה מאפליקציה אחרת ממשיכה לנגן: מבקשים מהמערכת צליל מסוג "מתערבב" (ambient), לפני כל צליל ולפני סרטון הגיבוי למסך.
+   בלי זה הסרטון תופס את הרמקול ועוצר את המוזיקה. במכשיר שלא תומך בזה, הסרטון נכנס רק כשנעילת המסך חסרה. */
+function mixSet(){try{var as=navigator.audioSession;if(as){if(as.type!=='ambient')as.type='ambient';mixOk=as.type==='ambient'}}catch(e){mixOk=false}}
+mixSet();
+function nsMay(){return !S.nsOff&&(mixOk||!navigator.wakeLock||(!wl&&Date.now()-wlSince>3000))}
 function acGet(){
   if(!AC||AC.state==='closed'){
     var C=window.AudioContext||window.webkitAudioContext;AC=C?new C():null;
@@ -515,6 +520,7 @@ function acGet(){
 }
 function acTouch(){
   try{
+    mixSet();
     if(acStale&&AC){var old=AC;AC=null;try{old.onstatechange=null;old.close()}catch(e){}}
     var a=acGet();if(!a)return;
     if(a.state!=='running'&&a.resume){var p=a.resume();if(p&&p.then)p.then(wlChip,function(){})}
@@ -537,6 +543,7 @@ function wlLog(k,err){S.wl=S.wl||{lost:0,deny:0,bk:0,err:''};S.wl[k]=(S.wl[k]||0
 function nsPlaying(){return !!nsV&&!nsV.paused&&!nsV.ended}
 function nsStart(){
   try{
+    mixSet();
     if(!nsV){
       var v=document.createElement('video');
       v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('title','תרגולת');v.setAttribute('aria-hidden','true');
@@ -568,7 +575,7 @@ function wlChip(){
   el.textContent=st==='bad'?(snd?(scr==='bad'?'גע כאן: מחזיר צליל ומסך':'גע כאן: מחזיר צליל'):'המסך לא נעול · גע כאן'):st==='ok'?'מסך דולק':st==='bk'?'מסך דולק · גיבוי':'';
 }
 function lock(on){
-  if(on){if(!wlWant){wlWant=true;wlSince=Date.now();wlGet.denied=0}wlGet();if(!S.nsOff)nsStart()}
+  if(on){if(!wlWant){wlWant=true;wlSince=Date.now();wlGet.denied=0}wlGet();if(nsMay())nsStart()}
   else{wlWant=false;nsStop();if(wl){var x=wl;wl=null;try{x.release()}catch(e){}}}
   wlChip();
 }
@@ -587,7 +594,7 @@ document.addEventListener('click',function(){
   acTouch();
   if(!wlWant)return;
   if(!wl)wlGet();
-  if(!S.nsOff&&!nsPlaying())nsStart();
+  if(nsMay()&&!nsPlaying())nsStart();
   wlChip();
 },true);
 setInterval(function(){
