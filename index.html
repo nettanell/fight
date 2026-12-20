@@ -295,16 +295,18 @@ function cardById(id){
 }
 function focusCard(d,p){return cardById(p.focus)||D.cards[mod(dayDiff(d,'2026-01-01'),D.cards.length)]}
 var XN={bag:'שק',mob:'ניידות',sh:'כתף',tech:'טכניקה קלה',found:'יסוד יומי',mirror:'מראה',quiz:'בוחן'};
+/* אימון עצמאי (solo): רשימה במסך הכוח שאינה אחד מאימוני הכוח, כמו כתף. לא מופיע בבורר ולא מתחלף איתם. */
+function lSolo(k){return !!(D.lifts&&D.lifts[k]&&D.lifts[k].solo)}
 function extras(d,p){
   var ids={},hasLift=false,out=[],c=S.checks[d]||{};
-  p.tasks.forEach(function(t){ids[t.id]=1;if(t.lift)hasLift=true});
+  p.tasks.forEach(function(t){ids[t.id]=1;if(t.lift&&!lSolo(t.lift))hasLift=true});
   Object.keys(c).forEach(function(k){
     if(!c[k]||ids[k])return;
     var t=D.tasks[k],s=D.sessions[k];
-    if((t&&t.lift)||(!t&&!s))return;
+    if((t&&t.lift&&!lSolo(t.lift))||(!t&&!s))return;
     out.push({id:k,t:t?t.t:s.title,n:XN[k]||(t?t.t:s.title)});
   });
-  if(!hasLift)(S.liftLog||[]).forEach(function(x){if(x.d===d&&D.lifts&&D.lifts[x.k])out.push({lift:x.k,t:D.lifts[x.k].title,n:'כוח '+D.lifts[x.k].short})});
+  if(!hasLift)(S.liftLog||[]).forEach(function(x){if(x.d===d&&D.lifts&&D.lifts[x.k]&&!lSolo(x.k))out.push({lift:x.k,t:D.lifts[x.k].title,n:'כוח '+D.lifts[x.k].short})});
   return out;
 }
 function streak(){
@@ -356,7 +358,7 @@ function vToday(){
     if(x.lift)return '<li class="task done"><span class="chk" aria-hidden="true"></span><div class="tx"><b>'+esc(x.t)+'</b>'+sub+'</div><button class="go ghost" data-act="lift" data-k="'+x.lift+'" data-id="">פתח</button></li>';
     return '<li class="task done"><button class="chk" data-act="xoff" data-id="'+x.id+'" aria-pressed="true" aria-label="הסרת הסימון: '+esc(x.t)+'"></button><div class="tx"><b>'+esc(x.t)+'</b>'+sub+'</div></li>';
   }).join('')+'</ol>';
-  h+='<section class="more"><p class="sub">לפתוח אימון שלא ברשימה של היום:</p><div class="chips"><button class="chip" data-act="lift" data-k="'+lNext()+'" data-id="">כוח</button>'+[['mob','ניידות'],['sh','כתף'],['bag','שק'],['tech','טכניקה קלה'],['found','יסוד יומי']].map(function(m){return D.sessions[m[0]]?'<button class="chip" data-act="run" data-k="'+m[0]+'" data-id="'+m[0]+'">'+m[1]+'</button>':''}).join('')+'</div></section>';
+  h+='<section class="more"><p class="sub">לפתוח אימון שלא ברשימה של היום:</p><div class="chips"><button class="chip" data-act="lift" data-k="'+lNext()+'" data-id="">כוח</button>'+[['mob','ניידות'],['sh','כתף'],['bag','שק'],['tech','טכניקה קלה'],['found','יסוד יומי']].map(function(m){return lSolo(m[0])?'<button class="chip" data-act="lift" data-k="'+m[0]+'" data-id="'+m[0]+'">'+m[1]+'</button>':D.sessions[m[0]]?'<button class="chip" data-act="run" data-k="'+m[0]+'" data-id="'+m[0]+'">'+m[1]+'</button>':''}).join('')+'</div></section>';
   var M=[['auto','לפי תאריך'],['home','בית'],['rig','בחוץ'],['trip','נסיעה']];
   h+='<footer class="foot"><label>איפה אני<select data-act="mode" aria-label="איפה אני">'+M.map(function(m){return '<option value="'+m[0]+'"'+(S.mode===m[0]?' selected':'')+'>'+m[1]+'</option>'}).join('')+'</select></label><button class="go ghost" data-act="open" data-id="k0">איך משתמשים</button><button class="go ghost" data-act="cfg">'+(S.cfg?'הגדרות אישיות: פעילות':'הגדרות אישיות')+'</button>'+(isT?'':'<button class="go ghost" data-act="now">חזרה להיום</button>')+'</footer>';
   return h;
@@ -489,8 +491,10 @@ function report(){
   })});
   lf.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0});
   var ll=S.liftLog.filter(function(x){return x.d>=addDays(t,-13)}).sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
+  var lso=ll.filter(function(x){return lSolo(x.k)});ll=ll.filter(function(x){return !lSolo(x.k)});
   if(ll.length)L.push('','אימוני כוח: '+ll.map(function(x){return short(x.d)+' '+(D.lifts[x.k]?D.lifts[x.k].short:x.k)}).join(', '));
-  if(lf.length){if(!ll.length)L.push('');L.push('סטים בכוח:');lf.forEach(function(x){L.push(x[1])})}
+  if(lso.length)L.push((ll.length?'':'\n')+'רשימות נוספות: '+lso.map(function(x){return short(x.d)+' '+D.lifts[x.k].short}).join(', '));
+  if(lf.length){if(!ll.length&&!lso.length)L.push('');L.push('סטים בכוח:');lf.forEach(function(x){L.push(x[1])})}
   if(S.wl&&(S.wl.lost||S.wl.deny||S.wl.bk))L.push('','מסך: הנעילה נפלה '+(S.wl.lost||0)+' פעמים, סורבה '+(S.wl.deny||0)+(S.wl.err?' ('+S.wl.err+')':'')+', גיבוי הופעל '+(S.wl.bk||0)+'. אחרון: '+short(S.wl.d||t));
   var ds=S.debriefs.slice(-5);
   if(ds.length){L.push('','תחקירים:');ds.forEach(function(x){L.push(short(x.d)+', '+x.type,dText(x),'')})}
@@ -708,7 +712,7 @@ function lHint(ex,last){
   return ex.u==='kg'?'היום: אותו משקל, ולהשלים '+ex.reps+' בכל הסטים.':'היום: להשלים '+ex.reps+(ex.u==='sec'?' שניות':'')+' בכל הסטים.';
 }
 function lNext(){
-  var ks=Object.keys(D.lifts||{}),best=ks[0]||'',bd='9999';
+  var ks=Object.keys(D.lifts||{}).filter(function(k){return !lSolo(k)}),best=ks[0]||'',bd='9999';
   ks.forEach(function(k){var d='';S.liftLog.forEach(function(x){if(x.k===k&&x.d>d)d=x.d});if(d<bd){bd=d;best=k}});
   return best;
 }
@@ -750,8 +754,9 @@ function lDock(){
   return '<button class="btn" data-act="lrest">שעון מנוחה '+mmss(lCur().rest)+'</button><button class="btn primary" data-act="ldone">סיימתי</button>';
 }
 function lBest(k,d){
+  if(lSolo(k))return k;
   var best=k,bn=0;
-  Object.keys(D.lifts).forEach(function(x){var n=0;D.lifts[x].ex.forEach(function(ex){var e=lEntry(ex.id,d);if(e)e.s.forEach(function(q){if(q&&q[1]!=null)n++})});if(n>bn||(n===bn&&n>0&&x===k)){bn=n;best=x}});
+  Object.keys(D.lifts).forEach(function(x){if(lSolo(x))return;var n=0;D.lifts[x].ex.forEach(function(ex){var e=lEntry(ex.id,d);if(e)e.s.forEach(function(q){if(q&&q[1]!=null)n++})});if(n>bn||(n===bn&&n>0&&x===k)){bn=n;best=x}});
   return best;
 }
 function liftOpen(k,id){if(!D.lifts||!D.lifts[k])return;k=lBest(k,cur);L={k:k,task:id,date:cur,open:{},t:null,cur:'',touch:Date.now()};lMark();lock(true);go('lift')}
@@ -759,7 +764,7 @@ function vLift(){
   if(!L)return vToday();
   var W=D.lifts[L.k],d=L.date;
   var h='<header class="bar"><button class="ic" data-act="lquit" aria-label="חזרה להיום">'+IC.x+'</button><div class="bar-t"><b>'+esc(W.title)+'</b><span>'+lCount().join(' מתוך ')+' סטים</span></div><span class="ic blank"></span></header>';
-  h+='<div class="chips">'+Object.keys(D.lifts).map(function(k){return '<button class="chip'+(k===L.k?' on':'')+'" data-act="lk" data-k="'+k+'" aria-pressed="'+(k===L.k)+'">'+esc(D.lifts[k].short)+'</button>'}).join('')+'</div>';
+  if(!W.solo)h+='<div class="chips">'+Object.keys(D.lifts).filter(function(k){return !lSolo(k)}).map(function(k){return '<button class="chip'+(k===L.k?' on':'')+'" data-act="lk" data-k="'+k+'" aria-pressed="'+(k===L.k)+'">'+esc(D.lifts[k].short)+'</button>'}).join('')+'</div>';
   h+='<p class="sub">'+esc(W.note)+'</p><p class="sub">הווי בסוף כל שורה רושם את הסט ומתחיל שעון מנוחה, עם צלצול בסוף. בתרגיל של שניות, המשולש מתחיל שעון לסט עצמו.</p>'+(W.ex.some(function(q){return q.fill})?'<p class="sub">תרגיל שמסומן "במנוחות" עושים בזמן המנוחה של התרגיל שמעליו. הווי שלו רק רושם, בלי שעון מנוחה.</p>':'');
   h+=lList(L.k,d).map(function(ex){
     var e=lEntry(ex.id,d),last=lLast(ex.id,d),rows=lRows(ex,e),hint=lHint(ex,last),kg=ex.u==='kg',tm=lTimed(ex),unit=ex.rl||(ex.u==='sec'?'שניות':'חזרות');
@@ -954,7 +959,7 @@ document.addEventListener('click',function(e){
     L.t=null;lock(false);
     var cd=S.checks[L.date]=S.checks[L.date]||{};
     if(L.task)cd[L.task]=1;
-    plan(L.date).tasks.forEach(function(x){if(x.lift)cd[x.id]=1});
+    var so=lSolo(L.k);plan(L.date).tasks.forEach(function(x){if(x.lift&&(so?x.lift===L.k:!lSolo(x.lift)))cd[x.id]=1});
     S.liftLog=S.liftLog.filter(function(x){return !(x.d===L.date&&x.k===L.k)});S.liftLog.push({d:L.date,k:L.k});
     var ld=L.date;delete S.liftRun;save();L=null;go('today');toast('האימון נרשם ליום '+short(ld));
   }
