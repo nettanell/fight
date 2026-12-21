@@ -244,6 +244,7 @@ var SYK='targolet-sync',SY={c:null,busy:false,busyAt:0,dirty:false,tm:0};
 try{SY.c=JSON.parse(localStorage.getItem(SYK)||'null')}catch(e){}
 function save0(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function save(){save0();syKick()}
+function saveNow(){save0();syKick(600)}
 
 function pad(n){return String(n).padStart(2,'0')}
 function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -251,6 +252,9 @@ function fromYmd(s){var p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p
 function addDays(s,n){var d=fromYmd(s);d.setDate(d.getDate()+n);return ymd(d)}
 function dayDiff(a,b){return Math.round((fromYmd(a)-fromYmd(b))/864e5)}
 function today(){return ymd(new Date())}
+/* שעת הרישום. אם רושמים ליום אחר מהיום (למשל אחרי חצות), נשמר גם התאריך האמיתי. */
+function hm(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())}
+function stamp(d){return d===today()?hm():short(today())+' '+hm()}
 function mod(a,n){return ((a%n)+n)%n}
 function short(s){var d=fromYmd(s);return d.getDate()+'.'+(d.getMonth()+1)}
 var DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
@@ -447,7 +451,7 @@ function grade(ok){
   save();Q.i++;Q.show=0;
   if(Q.i>=Q.items.length){
     Q.end=true;var p=plan(t),has=p.tasks.some(function(x){return x.id==='quiz'});
-    if(has&&!Q.free){S.checks[t]=S.checks[t]||{};S.checks[t].quiz=1;save()}
+    if(has&&!Q.free){S.checks[t]=S.checks[t]||{};S.checks[t].quiz=stamp(t);saveNow()}
   }
   render();window.scrollTo(0,0);
 }
@@ -461,7 +465,7 @@ function vDebrief(){
   h+='<button class="btn primary wide" data-act="dsave">שמור תחקיר</button>';
   h+='<h2 class="grp">דוח לקלוד</h2><p class="sub">מעתיק את הביצוע, תוצאות הבוחן והתחקירים. מדביקים אותו בצ׳אט ומקבלים תיקון אחד.</p><button class="btn wide" data-act="report">העתק דוח</button>';
   if(S.debriefs.length){
-    h+='<h2 class="grp">תחקירים אחרונים</h2><ul class="log">'+S.debriefs.slice(-6).reverse().map(function(x){return '<li><time>'+short(x.d)+', '+esc(x.type)+'</time>'+esc(dText(x))+'</li>'}).join('')+'</ul>';
+    h+='<h2 class="grp">תחקירים אחרונים</h2><ul class="log">'+S.debriefs.slice(-6).reverse().map(function(x){return '<li><time>'+short(x.d)+(x.t?' '+esc(x.t):'')+', '+esc(x.type)+'</time>'+esc(dText(x))+'</li>'}).join('')+'</ul>';
   }
   h+='<h2 class="grp">גיבוי</h2><p class="sub" id="systat">'+esc(syText())+'</p><div class="pair">'+(SY.c?'<button class="btn" data-act="sypull">משוך מהענן</button><button class="btn" data-act="syoff">נתק</button>':'<button class="btn primary" data-act="syon">חבר גיבוי לענן</button>')+'</div>';
   h+='<p class="sub">גיבוי ידני: מעתיקים, ושומרים במקום בטוח. "מזג גיבוי" מוסיף את מה שחסר בטלפון ולא מוחק.</p><div class="pair"><button class="btn" data-act="backup">העתק גיבוי</button><button class="btn" data-act="restore">מזג גיבוי</button></div>';
@@ -478,7 +482,8 @@ function report(){
     var xs=extras(d,p);
     L.push(short(d)+' '+p.title+': '+done+'/'+p.tasks.length+(missed.length&&d<t?' (לא נעשה: '+missed.join(', ')+')':'')+(xs.length?' + נוסף: '+xs.map(function(x){return x.n}).join(', '):''));
   }
-  L.push('','אימונים מודרכים: '+S.runs.length);
+  var rt=S.runs.filter(function(x){return x.t&&x.d>=addDays(t,-13)});
+  L.push('','אימונים מודרכים: '+S.runs.length+(rt.length?' ('+rt.map(function(x){return short(x.d)+' '+(D.sessions[x.k]?D.sessions[x.k].title:x.k)+' נגמר '+x.t}).join(', ')+')':''));
   var reps=D.cards.filter(function(c){return S.reps[c.id]}).map(function(c){return c.title+' '+S.reps[c.id].n});
   if(reps.length)L.push('כרטיסים שתורגלו: '+reps.join(', '));
   L.push('','בוחן: '+S.qn+' תשובות, '+(S.qn?Math.round(100*S.qok/S.qn):0)+'% נכון');
@@ -492,12 +497,12 @@ function report(){
   lf.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0});
   var ll=S.liftLog.filter(function(x){return x.d>=addDays(t,-13)}).sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
   var lso=ll.filter(function(x){return lSolo(x.k)});ll=ll.filter(function(x){return !lSolo(x.k)});
-  if(ll.length)L.push('','אימוני כוח: '+ll.map(function(x){return short(x.d)+' '+(D.lifts[x.k]?D.lifts[x.k].short:x.k)}).join(', '));
+  if(ll.length)L.push('','אימוני כוח: '+ll.map(function(x){return short(x.d)+' '+(D.lifts[x.k]?D.lifts[x.k].short:x.k)+(x.t?' (נגמר '+x.t+')':'')}).join(', '));
   if(lso.length)L.push((ll.length?'':'\n')+'רשימות נוספות: '+lso.map(function(x){return short(x.d)+' '+D.lifts[x.k].short}).join(', '));
   if(lf.length){if(!ll.length&&!lso.length)L.push('');L.push('סטים בכוח:');lf.forEach(function(x){L.push(x[1])})}
   if(S.wl&&(S.wl.lost||S.wl.deny||S.wl.bk))L.push('','מסך: הנעילה נפלה '+(S.wl.lost||0)+' פעמים, סורבה '+(S.wl.deny||0)+(S.wl.err?' ('+S.wl.err+')':'')+', גיבוי הופעל '+(S.wl.bk||0)+'. אחרון: '+short(S.wl.d||t));
   var ds=S.debriefs.slice(-5);
-  if(ds.length){L.push('','תחקירים:');ds.forEach(function(x){L.push(short(x.d)+', '+x.type,dText(x),'')})}
+  if(ds.length){L.push('','תחקירים:');ds.forEach(function(x){L.push(short(x.d)+(x.t?' '+x.t:'')+', '+x.type,dText(x),'')})}
   return L.join('\n');
 }
 function copy(text,msg){
@@ -661,8 +666,8 @@ function advance(){
     R.i++;
     if(R.i>=rs.length){
       R.ph='done';R.paused=true;lock(false);bell();setTimeout(bell,700);
-      S.checks[R.date]=S.checks[R.date]||{};if(R.task)S.checks[R.date][R.task]=1;
-      S.runs.push({d:R.date,k:R.k});delete S.run;save();render();window.scrollTo(0,0);return;
+      S.checks[R.date]=S.checks[R.date]||{};if(R.task)S.checks[R.date][R.task]=stamp(R.date);
+      S.runs.push({d:R.date,k:R.k,t:stamp(R.date)});delete S.run;saveNow();render();window.scrollTo(0,0);return;
     }
     R.ph='work';R.left=rs[R.i].work;bell();runMark();
   }
@@ -801,7 +806,7 @@ setInterval(function(){
     if(ex.side&&t.pass===1){t.pass=2;lPhase('swap',5);return}
     var st=lSet(lEntry(ex.id,L.date,true),t.i),row=document.querySelector('.set[data-ex="'+ex.id+'"][data-i="'+t.i+'"]'),wi=row?$('[data-f=w]',row):null;
     if(wi){var wv=num(wi.value);if(wv==null)wv=num(wi.dataset.ph);st[0]=wv}
-    st[1]=t.secs;st[2]=1;save();
+    st[1]=t.secs;st[2]=1;st[3]=stamp(L.date);save();
     if(ex.fill){L.t=null;keep();return}
     t.kind='rest';t.end=Date.now()+ex.rest*1000;t.left=ex.rest;lMark();keep();return;
   }
@@ -820,7 +825,7 @@ function byD(x,y){return x.d<y.d?-1:x.d>y.d?1:0}
 function mergeIn(o){
   if(!o||typeof o!=='object')return;
   var k,d,i;
-  if(o.checks&&typeof o.checks==='object')for(d in o.checks){S.checks[d]=S.checks[d]||{};for(k in o.checks[d])if(o.checks[d][k])S.checks[d][k]=1}
+  if(o.checks&&typeof o.checks==='object')for(d in o.checks){S.checks[d]=S.checks[d]||{};for(k in o.checks[d])if(o.checks[d][k]&&(!S.checks[d][k]||S.checks[d][k]===1))S.checks[d][k]=o.checks[d][k]}
   if(o.quiz)for(k in o.quiz){var qa=S.quiz[k],qb=o.quiz[k];if(qb&&(!qa||(qb.n||0)>(qa.n||0)))S.quiz[k]=qb}
   if(o.reps)for(k in o.reps){var ra=S.reps[k],rb=o.reps[k];if(rb&&(!ra||(rb.n||0)>(ra.n||0)))S.reps[k]=rb}
   if((o.qn||0)>(S.qn||0)){S.qn=o.qn;S.qok=o.qok||0}
@@ -833,7 +838,7 @@ function mergeIn(o){
     var cnt={},have={};
     o.runs.forEach(function(x){var q=x.d+'|'+x.k;cnt[q]=(cnt[q]||0)+1});
     S.runs.forEach(function(x){var q=x.d+'|'+x.k;have[q]=(have[q]||0)+1});
-    for(k in cnt)for(i=have[k]||0;i<cnt[k];i++){var pp=k.split('|');S.runs.push({d:pp[0],k:pp[1]})}
+    var took={};o.runs.forEach(function(x){var q=x.d+'|'+x.k;took[q]=(took[q]||0)+1;if(took[q]>(have[q]||0))S.runs.push(x.t?{d:x.d,k:x.k,t:x.t}:{d:x.d,k:x.k})});
     S.runs.sort(byD);
   }
   if(Array.isArray(o.liftLog)){
@@ -857,7 +862,7 @@ function b64e(t){return btoa(unescape(encodeURIComponent(t)))}
 function b64d(t){return decodeURIComponent(escape(atob(String(t||'').replace(/\s/g,''))))}
 function syKeep(){try{if(SY.c)localStorage.setItem(SYK,JSON.stringify(SY.c));else localStorage.removeItem(SYK)}catch(e){}}
 function syHead(tok){return {'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'}}
-function syReq(method,body){return fetch('https://api.github.com/repos/'+SY.c.repo+'/contents/state.json',{method:method,cache:'no-store',headers:syHead(SY.c.tok),body:body?JSON.stringify(body):undefined})}
+function syReq(method,body){var o={method:method,cache:'no-store',headers:syHead(SY.c.tok)};if(body){o.body=JSON.stringify(body);if(o.body.length<60000)o.keepalive=true}return fetch('https://api.github.com/repos/'+SY.c.repo+'/contents/state.json',o)}
 function sySnap(){var o={};for(var k in S)if(k!=='run'&&k!=='liftRun')o[k]=S[k];return JSON.stringify(o)}
 function syPull(){
   return syReq('GET').then(function(r){
@@ -869,10 +874,12 @@ function syPull(){
     });
   });
 }
-function syBody(){var b={message:'backup '+new Date().toISOString().slice(0,16),content:b64e(sySnap())};if(SY.c.sha)b.sha=SY.c.sha;return b}
+function syBody(){SY.sent=sySnap();var b={message:'backup '+new Date().toISOString().slice(0,16),content:b64e(SY.sent)};if(SY.c.sha)b.sha=SY.c.sha;return b}
+function syPend(v){if(SY.c&&!!SY.c.pend!==!!v){SY.c.pend=v?1:0;syKeep();syUi()}}
 function syPush(){
   if(!SY.c)return;
   if(SY.busy&&Date.now()-SY.busyAt<30000){SY.dirty=true;return}
+  if(SY.last&&sySnap()===SY.last&&!SY.c.err){SY.dirty=false;syPend(0);return}
   SY.busy=true;SY.busyAt=Date.now();SY.dirty=false;
   syReq('PUT',syBody()).then(function(r){
     if(r.status===409||r.status===422)return syPull().then(function(){return syReq('PUT',syBody())});
@@ -882,20 +889,21 @@ function syPush(){
     return r.json();
   }).then(function(j){
     if(!SY.c)return;
-    SY.c.sha=j.content.sha;SY.c.at=Date.now();SY.c.err='';syKeep();SY.busy=false;syUi();if(SY.dirty)syKick();
+    SY.c.sha=j.content.sha;SY.c.at=Date.now();SY.c.err='';SY.last=SY.sent;SY.c.pend=sySnap()===SY.last?0:1;syKeep();SY.busy=false;syUi();if(SY.dirty)syKick();
   },function(e){
     SY.busy=false;SY.dirty=true;if(!SY.c)return;
     SY.c.err=String((e&&e.message)||e).slice(0,30);syKeep();syUi();
   });
 }
-function syKick(ms){if(!SY.c)return;SY.dirty=true;clearTimeout(SY.tm);SY.tm=setTimeout(syPush,ms==null?15000:ms)}
+function syKick(ms){if(!SY.c)return;SY.dirty=true;if(!SY.last||sySnap()!==SY.last)syPend(1);clearTimeout(SY.tm);SY.tm=setTimeout(syPush,ms==null?15000:ms)}
 function syText(){
   var c=SY.c;
   if(!c)return 'גיבוי לענן: לא מחובר. הנתונים נשמרים בטלפון הזה בלבד.';
   if(c.err)return 'גיבוי לענן: מחובר, אבל השמירה האחרונה נכשלה ('+c.err+'). מנסה שוב לבד.';
   if(!c.at)return 'גיבוי לענן: מחובר. עוד לא נשמר.';
-  var d=new Date(c.at);
-  return 'גיבוי לענן: פעיל. נשמר לאחרונה ב-'+short(ymd(d))+', '+pad(d.getHours())+':'+pad(d.getMinutes())+'.';
+  var d=new Date(c.at),w=short(ymd(d))+', '+pad(d.getHours())+':'+pad(d.getMinutes());
+  if(c.pend)return 'גיבוי לענן: יש שינויים שעוד לא עלו. השאר את האפליקציה פתוחה כמה שניות. נשמר לאחרונה ב-'+w+'.';
+  return 'גיבוי לענן: פעיל. הכול עלה. נשמר לאחרונה ב-'+w+'.';
 }
 function syUi(){var el=$('#systat');if(el)el.textContent=syText()}
 function syConnect(){
@@ -926,7 +934,7 @@ document.addEventListener('click',function(e){
   if(a==='tab'){if(view==='run')return;if(b.dataset.v==='quiz'&&Q&&Q.end)Q=null;go(b.dataset.v)}
   else if(a==='day'){cur=addDays(cur,+b.dataset.d);go('today')}
   else if(a==='now'){cur=today();go('today')}
-  else if(a==='toggle'){var c=S.checks[cur]=S.checks[cur]||{};if(c[b.dataset.id])delete c[b.dataset.id];else c[b.dataset.id]=1;save();var y=window.scrollY;render();window.scrollTo(0,y)}
+  else if(a==='toggle'){var c=S.checks[cur]=S.checks[cur]||{};if(c[b.dataset.id])delete c[b.dataset.id];else c[b.dataset.id]=stamp(cur);saveNow();var y=window.scrollY;render();window.scrollTo(0,y)}
   else if(a==='xoff'){var cx=S.checks[cur]||{};if(cx[b.dataset.id]&&confirm('להסיר את הסימון מהיום הזה?')){delete cx[b.dataset.id];save();var y3=window.scrollY;render();window.scrollTo(0,y3)}}
   else if(a==='how'){openHow[b.dataset.id]=!openHow[b.dataset.id];var y2=window.scrollY;render();window.scrollTo(0,y2)}
   else if(a==='run')runOpen(b.dataset.k,b.dataset.id);
@@ -942,7 +950,7 @@ document.addEventListener('click',function(e){
       var wi=$('[data-f=w]',row),ri=$('[data-f=r]',row),wv=wi?num(wi.value):null,rv=num(ri.value);
       if(wi&&wv==null)wv=num(wi.dataset.ph);
       if(rv==null)rv=num(ri.dataset.ph);
-      sv[0]=wv;sv[1]=rv;sv[2]=1;
+      sv[0]=wv;sv[1]=rv;sv[2]=1;sv[3]=stamp(L.date);
       beep(880,70,0.1);
       if(!xs.fill){L.cur=xs.id;L.t={kind:'rest',end:Date.now()+xs.rest*1000,left:xs.rest,ex:xs.id,i:+row.dataset.i,pass:1,secs:0}}
     }
@@ -958,10 +966,10 @@ document.addEventListener('click',function(e){
   else if(a==='ldone'){
     L.t=null;lock(false);
     var cd=S.checks[L.date]=S.checks[L.date]||{};
-    if(L.task)cd[L.task]=1;
-    var so=lSolo(L.k);plan(L.date).tasks.forEach(function(x){if(x.lift&&(so?x.lift===L.k:!lSolo(x.lift)))cd[x.id]=1});
-    S.liftLog=S.liftLog.filter(function(x){return !(x.d===L.date&&x.k===L.k)});S.liftLog.push({d:L.date,k:L.k});
-    var ld=L.date;delete S.liftRun;save();L=null;go('today');toast('האימון נרשם ליום '+short(ld));
+    var lt=stamp(L.date);if(L.task)cd[L.task]=lt;
+    var so=lSolo(L.k);plan(L.date).tasks.forEach(function(x){if(x.lift&&(so?x.lift===L.k:!lSolo(x.lift)))cd[x.id]=lt});
+    S.liftLog=S.liftLog.filter(function(x){return !(x.d===L.date&&x.k===L.k)});S.liftLog.push({d:L.date,k:L.k,t:lt});
+    var ld=L.date;delete S.liftRun;saveNow();L=null;go('today');toast('האימון נרשם ליום '+short(ld));
   }
   else if(a==='lquit'){L.t=null;lock(false);L=null;lMark();go('today')}
   else if(a==='open'){back=view==='card'?back:view;go('card',b.dataset.id)}
@@ -977,10 +985,10 @@ document.addEventListener('click',function(e){
   else if(a==='bad')grade(false);
   else if(a==='qhome'){Q=null;go('quiz')}
   else if(a==='dsave'){
-    var x={d:today(),type:$('#d-type').value,good:$('#d-good').value.trim(),bad:$('#d-bad').value.trim(),coach:$('#d-coach').value.trim(),next:$('#d-next').value.trim()};
+    var x={d:today(),t:hm(),type:$('#d-type').value,good:$('#d-good').value.trim(),bad:$('#d-bad').value.trim(),coach:$('#d-coach').value.trim(),next:$('#d-next').value.trim()};
     if(!x.good&&!x.bad&&!x.coach&&!x.next){toast('כתוב לפחות שורה אחת');return}
-    S.debriefs.push(x);var p=plan(x.d);if(p.tasks.some(function(t){return t.id==='deb'})){S.checks[x.d]=S.checks[x.d]||{};S.checks[x.d].deb=1}
-    save();toast('התחקיר נשמר');go('debrief');
+    S.debriefs.push(x);var p=plan(x.d);if(p.tasks.some(function(t){return t.id==='deb'})){S.checks[x.d]=S.checks[x.d]||{};S.checks[x.d].deb=x.t}
+    saveNow();toast('התחקיר נשמר');go('debrief');
   }
   else if(a==='report')copy(report(),'הדוח הועתק');
   else if(a==='backup')copy(JSON.stringify(S),'הגיבוי הועתק');
@@ -1025,7 +1033,7 @@ var bootMsg='';
 })();
 render();wlChip();
 if(bootMsg)toast(bootMsg);
-if(SY.c)setTimeout(function(){syPull().then(function(txt){var same=false;try{same=JSON.stringify(JSON.parse(txt))===sySnap()}catch(e){}if(!same)syKick(500);if(view==='today'||view==='debrief')render()},function(e){if(SY.c){SY.c.err=String((e&&e.message)||e).slice(0,30);syKeep();syUi()}})},1200);
+if(SY.c)setTimeout(function(){syPull().then(function(txt){var same=false;try{same=JSON.stringify(JSON.parse(txt))===sySnap()}catch(e){}if(same){SY.last=sySnap();syPend(0)}else syKick(500);if(view==='today'||view==='debrief')render()},function(e){if(SY.c){SY.c.err=String((e&&e.message)||e).slice(0,30);syKeep();syUi()}})},1200);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
